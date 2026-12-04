@@ -1,0 +1,1653 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Carioca</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap");
+
+      :root {
+        --color-bg-deep: #3b141a;
+        --color-bg-darker: #240a0e;
+        --color-surface-card: #522129;
+        --color-accent-gold: #e5a853;
+        --color-accent-saffron: #c9863b;
+        --color-text-primary: #fdf3e7;
+        --color-text-muted: rgba(253, 243, 231, 0.78);
+      }
+
+      body {
+        font-family: "Poppins", sans-serif;
+        background: #3B141A;
+        color: var(--color-text-primary);
+        user-select: none;
+        overflow-x: hidden;
+      }
+
+      /* Estilo de mesa de paño */
+      .felt-table {
+        background-image: radial-gradient(
+          rgba(229, 168, 83, 0.07) 1px,
+          transparent 0
+        );
+        background-size: 20px 20px;
+      }
+
+      /* Diseño de Cartas */
+      .playing-card {
+        width: 72px;
+        height: 104px;
+        background: transparent;
+        border-radius: 8px;
+        box-shadow:
+          0 4px 10px rgba(0, 0, 0, 0.45),
+          inset 0 0 0 1px rgba(59, 20, 26, 0.15);
+        position: relative;
+        transition:
+          transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+          box-shadow 0.2s ease,
+          border-color 0.2s ease;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 5px 6px;
+        flex-shrink: 0;
+      }
+
+      @media (min-width: 768px) {
+        .playing-card {
+          width: 84px;
+          height: 120px;
+          padding: 6px 8px;
+        }
+      }
+
+      .playing-card:hover {
+        transform: translateY(-10px) rotate(0) scale(1.05);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.55);
+        z-index: 20;
+      }
+
+      .playing-card.selected {
+        transform: translateY(-20px) rotate(0) scale(1.07);
+        box-shadow:
+          0 0 0 3px var(--color-accent-gold),
+          0 14px 22px rgba(0, 0, 0, 0.6);
+        z-index: 30;
+      }
+
+      .playing-card.mini {
+        width: 52px;
+        height: 76px;
+        padding: 3px 4px;
+        font-size: 0.75rem;
+        cursor: default;
+      }
+
+      .playing-card.mini:hover {
+        transform: none;
+      }
+
+      #player-hand.hand-fan {
+        align-items: flex-end;
+        gap: 0;
+        padding: 24px 24px 18px;
+      }
+
+      #player-hand.hand-fan .fan-card {
+        margin-left: -32px;
+        transform: rotate(var(--fan-angle)) translateY(var(--fan-rise));
+        transform-origin: 50% 100%;
+        z-index: var(--fan-layer);
+      }
+
+      #player-hand.hand-fan .fan-card:first-child {
+        margin-left: 0;
+      }
+
+      #player-hand.hand-fan .fan-card:hover,
+      #player-hand.hand-fan .fan-card.selected {
+        margin-left: -24px;
+        z-index: 40;
+      }
+
+      #player-hand.hand-fan .fan-card:hover {
+        transform: translateY(-10px) rotate(0) scale(1.05);
+      }
+
+      #player-hand.hand-fan .fan-card.selected {
+        transform: translateY(-20px) rotate(0) scale(1.07);
+        z-index: 50;
+      }
+
+      .card-back {
+        background-image: url("cartas/spades-back-red.webp");
+        background-size: 100% 100%;
+        background-position: center;
+        background-repeat: no-repeat;
+      }
+
+      .card-back-blue {
+        background-image: url("cartas/diamonds-back-blue.webp");
+      }
+
+      .deck-stack-back {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background-size: 100% 100%;
+        background-position: center;
+        background-repeat: no-repeat;
+        pointer-events: none;
+      }
+
+      .deck-stack-blue {
+        background-image: url("cartas/diamonds-back-blue.webp");
+        transform: translate(4px, -3px);
+      }
+
+      .deck-stack-red {
+        background-image: url("cartas/spades-back-red.webp");
+        transform: translate(-2px, 2px);
+      }
+
+      .playing-card-image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: fill;
+        border-radius: inherit;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      @keyframes drawCardIn {
+        from {
+          opacity: 0;
+          transform: translate(-24px, -34px) rotate(-8deg) scale(0.84);
+        }
+        to {
+          opacity: 1;
+          transform: translate(0, 0) rotate(0) scale(1);
+        }
+      }
+
+      @keyframes meldCardIn {
+        from {
+          opacity: 0;
+          transform: translateY(-16px) rotate(5deg) scale(0.82);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) rotate(0) scale(1);
+        }
+      }
+
+      .card-draw-enter,
+      .card-back-enter {
+        animation: drawCardIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      .card-meld-enter {
+        animation: meldCardIn 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .card-draw-enter,
+        .card-back-enter,
+        .card-meld-enter {
+          animation-duration: 1ms;
+        }
+      }
+
+      .suit-red {
+        color: #b91c1c;
+      }
+      .suit-black {
+        color: #240a0e;
+      }
+      .suit-joker {
+        background: linear-gradient(135deg, #e5a853, #c9863b, #9f1239);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      /* Animación de brillo para botón de acción */
+      @keyframes pulseGlow {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(229, 168, 83, 0.6);
+        }
+        50% {
+          box-shadow: 0 0 0 10px rgba(229, 168, 83, 0);
+        }
+      }
+      .pulse-btn {
+        animation: pulseGlow 2s infinite;
+      }
+
+      /* Scrollbar personalizado para la mano en móviles */
+      .hand-scroll::-webkit-scrollbar {
+        height: 6px;
+      }
+      .hand-scroll::-webkit-scrollbar-track {
+        background: rgba(36, 10, 14, 0.4);
+        border-radius: 10px;
+      }
+      .hand-scroll::-webkit-scrollbar-thumb {
+        background: rgba(229, 168, 83, 0.4);
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body class="felt-table min-h-screen flex flex-col justify-between">
+    <!-- BARRA SUPERIOR: Info de Ronda, Puntajes y Reglas -->
+    <header
+      class="bg-[#240A0E]/85 backdrop-blur-md border-b border-[#E5A853]/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-40"
+    >
+      <div class="flex items-center gap-3">
+        <div
+          class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#E5A853] to-[#C9863B] flex items-center justify-center shadow-lg text-[#240A0E] font-extrabold text-lg"
+        >
+          <i class="fa-solid fa-crown"></i>
+        </div>
+        <div>
+          <h1
+            class="font-extrabold text-base md:text-lg tracking-wide text-[#E5A853] leading-tight"
+          >
+            CARIOCA
+          </h1>
+          <p
+            id="round-title"
+            class="text-xs md:text-sm text-[#FDF3E7]/80 font-semibold"
+          >
+            Ronda 1: 2 Tríos
+          </p>
+        </div>
+      </div>
+
+      <!-- Marcador -->
+      <div
+        class="flex items-center gap-3 md:gap-6 bg-[#522129]/70 px-3 py-1.5 rounded-xl border border-[#E5A853]/25 text-xs md:text-sm"
+      >
+        <div class="flex items-center gap-2">
+          <span class="text-[#FDF3E7]/75">Tú:</span>
+          <span id="player-score" class="font-bold text-[#E5A853] text-base"
+            >0 pts</span
+          >
+        </div>
+        <div class="h-4 w-px bg-[#E5A853]/25"></div>
+        <div class="flex items-center gap-2">
+          <span class="text-[#FDF3E7]/75">CPU:</span>
+          <span id="cpu-score" class="font-bold text-[#C9863B] text-base"
+            >0 pts</span
+          >
+        </div>
+      </div>
+
+      <!-- Botones de Utilidad -->
+      <div class="flex items-center gap-2">
+        <button
+          onclick="toggleSound()"
+          id="sound-btn"
+          class="p-2 rounded-lg bg-[#522129] hover:bg-[#682a34] border border-[#E5A853]/20 text-[#FDF3E7] transition text-sm"
+          title="Sonido"
+        >
+          <i class="fa-solid fa-volume-high"></i>
+        </button>
+        <button
+          onclick="openRulesModal()"
+          class="px-3 py-1.5 rounded-lg bg-[#C9863B] hover:bg-[#E5A853] text-[#240A0E] transition text-xs md:text-sm font-bold flex items-center gap-1.5 shadow"
+        >
+          <i class="fa-solid fa-book-open"></i>
+          <span class="hidden sm:inline">Reglas</span>
+        </button>
+        <button
+          onclick="resetGame()"
+          class="px-3 py-1.5 rounded-lg bg-[#522129] hover:bg-[#732d38] border border-[#E5A853]/30 text-[#FDF3E7] transition text-xs md:text-sm font-semibold flex items-center gap-1.5 shadow"
+          title="Reiniciar Partida"
+        >
+          <i class="fa-solid fa-rotate-right"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL DE JUEGO -->
+    <main
+      class="flex-1 flex flex-col justify-between p-2 md:p-4 max-w-7xl w-full mx-auto gap-2"
+    >
+      <!-- ZONA SUPERIOR: Mano de la CPU y Bajadas de la CPU -->
+      <section class="flex flex-col items-center gap-2">
+        <div class="flex items-center justify-between w-full max-w-4xl px-2">
+          <div
+            class="flex items-center gap-2 bg-[#522129]/80 px-3 py-1 rounded-full border border-[#E5A853]/20"
+          >
+            <i class="fa-solid fa-robot text-[#E5A853]"></i>
+            <span class="text-xs font-semibold text-[#FDF3E7]"
+              >Rival (CPU)</span
+            >
+            <span
+              id="cpu-card-count"
+              class="bg-[#3B141A] text-[#E5A853] text-xs font-bold px-2 py-0.5 rounded-full border border-[#E5A853]/20"
+              >12 cartas</span
+            >
+            <span
+              id="cpu-status-badge"
+              class="text-[11px] bg-[#3B141A] px-2 py-0.5 rounded-full text-[#FDF3E7]/75"
+              >No bajado</span
+            >
+          </div>
+          <div
+            id="turn-indicator"
+            class="px-3 py-1 rounded-full text-xs font-bold bg-[#E5A853] text-[#240A0E] shadow-md transition-all"
+          >
+            Tu turno: Roba una carta
+          </div>
+        </div>
+
+        <!-- Cartas ocultas de la CPU -->
+        <div
+          id="cpu-hand"
+          class="flex justify-center -space-x-6 md:-space-x-5 py-1 h-16 md:h-20 items-center"
+        >
+          <!-- Se llenará por JS -->
+        </div>
+
+        <!-- Zona de Bajadas de la CPU -->
+        <div
+          class="w-full max-w-5xl bg-[#522129]/55 rounded-xl p-2 border border-[#E5A853]/20 min-h-[95px] flex flex-col"
+        >
+          <span
+            class="text-[11px] uppercase tracking-wider text-[#FDF3E7]/75 font-semibold mb-1 px-1"
+            >Juegos Bajados por CPU (Haz clic en un grupo para botar
+            carta)</span
+          >
+          <div
+            id="cpu-melds"
+            class="flex flex-wrap gap-3 items-center justify-center flex-1"
+          >
+            <span class="text-xs text-[#FDF3E7]/50 italic"
+              >Aún no se ha bajado</span
+            >
+          </div>
+        </div>
+      </section>
+
+      <!-- ZONA CENTRAL: Mazo, Pozo (Descarte) y Mensajes de Estado -->
+      <section
+        class="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12 my-1"
+      >
+        <!-- Mazo y Pozo -->
+        <div class="flex items-center gap-6">
+          <!-- Mazo para robar -->
+          <div class="flex flex-col items-center gap-1">
+            <div
+              id="deck-pile"
+              onclick="drawFromDeck()"
+              class="playing-card card-back flex items-center justify-center shadow-xl group relative"
+            >
+              <div class="deck-stack-back deck-stack-blue"></div>
+              <div class="deck-stack-back deck-stack-red"></div>
+              <div
+                class="relative z-10 w-10 h-10 rounded-full bg-[#FDF3E7] border-2 border-[#C9863B] flex items-center justify-center text-[#3B141A] font-extrabold text-sm shadow"
+              >
+                <span id="deck-count">84</span>
+              </div>
+            </div>
+            <span class="text-xs font-semibold text-[#FDF3E7]/80">Mazo</span>
+          </div>
+
+          <!-- Pozo de descarte -->
+          <div class="flex flex-col items-center gap-1">
+            <div
+              id="discard-pile"
+              onclick="drawFromDiscard()"
+              class="w-[72px] h-[104px] md:w-[84px] md:h-[120px] rounded-lg border-2 border-dashed border-[#E5A853]/40 flex items-center justify-center bg-[#522129]/40 relative"
+            >
+              <span class="text-xs text-[#FDF3E7]/50 text-center px-1"
+                >Pozo vacío</span
+              >
+            </div>
+            <span class="text-xs font-semibold text-[#E5A853]">Pozo</span>
+          </div>
+        </div>
+
+        <!-- Panel de Notificaciones y Controles Rápidos -->
+        <div
+          class="flex flex-col items-center md:items-start gap-2 max-w-md text-center md:text-left"
+        >
+          <div
+            id="game-message"
+            class="bg-[#522129]/90 border border-[#E5A853]/35 text-[#FDF3E7] px-4 py-2.5 rounded-xl text-xs md:text-sm shadow-lg w-full"
+          >
+            ¡Bienvenido! Haz clic en el
+            <strong class="text-[#E5A853]">Mazo</strong> o en el
+            <strong class="text-[#E5A853]">Pozo</strong> para robar tu carta.
+          </div>
+
+          <!-- Botones de Acción del Jugador -->
+          <div
+            class="flex flex-wrap items-center justify-center md:justify-start gap-2 w-full"
+          >
+            <button
+              id="btn-meld"
+              onclick="attemptMeld()"
+              disabled
+              class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#E5A853] to-[#C9863B] hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none text-[#240A0E] font-bold text-xs md:text-sm shadow-lg transition flex items-center gap-1.5"
+            >
+              <i class="fa-solid fa-layer-group"></i> Bajar Juego
+            </button>
+            <button
+              id="btn-discard"
+              onclick="discardSelected()"
+              disabled
+              class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9863B] to-[#9a5f22] hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none text-[#FDF3E7] font-bold text-xs md:text-sm shadow-lg border border-[#E5A853]/30 transition flex items-center gap-1.5"
+            >
+              <i class="fa-solid fa-arrow-up-from-bracket"></i> Botar al Pozo
+            </button>
+            <button
+              onclick="sortHand('value')"
+              class="px-3 py-2 rounded-xl bg-[#522129] hover:bg-[#692b35] border border-[#E5A853]/25 text-[#FDF3E7] text-xs font-semibold transition"
+              title="Ordenar por Número"
+            >
+              <i class="fa-solid fa-arrow-down-1-9 text-[#E5A853]"></i> Ordenar
+            </button>
+            <button
+              onclick="sortHand('suit')"
+              class="px-3 py-2 rounded-xl bg-[#522129] hover:bg-[#692b35] border border-[#E5A853]/25 text-[#FDF3E7] text-xs font-semibold transition"
+              title="Ordenar por Pinta"
+            >
+              <i class="fa-solid fa-suit-spade text-[#E5A853]"></i> Pinta
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ZONA INFERIOR: Bajadas del Jugador y Mano del Jugador -->
+      <section class="flex flex-col items-center gap-2">
+        <!-- Zona de Bajadas del Jugador -->
+        <div
+          class="w-full max-w-5xl bg-[#522129]/55 rounded-xl p-2 border border-[#E5A853]/20 min-h-[95px] flex flex-col"
+        >
+          <div class="flex justify-between items-center px-1 mb-1">
+            <span
+              class="text-[11px] uppercase tracking-wider text-[#FDF3E7]/75 font-semibold"
+              >Tus Juegos Bajados (Haz clic en un grupo para botar carta)</span
+            >
+            <span
+              id="player-status-badge"
+              class="text-[11px] bg-[#3B141A] px-2 py-0.5 rounded-full text-[#FDF3E7]/75"
+              >No bajado</span
+            >
+          </div>
+          <div
+            id="player-melds"
+            class="flex flex-wrap gap-3 items-center justify-center flex-1"
+          >
+            <span class="text-xs text-[#FDF3E7]/50 italic"
+              >Selecciona las cartas requeridas y pulsa "Bajar Juego"</span
+            >
+          </div>
+        </div>
+
+        <!-- Mano del Jugador -->
+        <div
+          class="w-full max-w-6xl bg-[#522129]/80 backdrop-blur-sm rounded-2xl p-3 border border-[#E5A853]/30 shadow-2xl"
+        >
+          <div class="flex justify-between items-center mb-2 px-1">
+            <span class="text-xs font-semibold text-[#FDF3E7]/85"
+              >Tu Mano (<span id="player-hand-count">12</span> cartas)</span
+            >
+            <span id="selection-hint" class="text-xs text-[#E5A853] font-medium"
+              >Seleccionadas: 0</span
+            >
+          </div>
+          <div
+            id="player-hand"
+            class="hand-fan flex items-center justify-start md:justify-center gap-1.5 md:gap-2 overflow-x-auto hand-scroll pt-5 pb-2 px-2 min-h-[135px]"
+          >
+            <!-- Cartas del jugador -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MODAL DE REGLAS Y RONDAS -->
+    <div
+      id="rules-modal"
+      class="fixed inset-0 bg-[#240A0E]/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4"
+    >
+      <div
+        class="bg-[#3B141A] border border-[#E5A853]/35 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto"
+      >
+        <div
+          class="flex justify-between items-center border-b border-[#E5A853]/20 pb-3 mb-4"
+        >
+          <h2 class="text-xl font-bold text-[#E5A853]">
+            <i class="fa-solid fa-book-open mr-2"></i>Reglas del Carioca Chileno
+          </h2>
+          <button
+            onclick="closeRulesModal()"
+            class="text-[#FDF3E7]/70 hover:text-[#E5A853] text-xl"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="space-y-3 text-sm text-[#FDF3E7]/85 leading-relaxed">
+          <p>
+            <strong class="text-[#FDF3E7]">Objetivo:</strong> Quedarse sin
+            cartas en la mano ("cortar") en cada ronda para sumar 0 puntos.
+            Quien tenga <strong class="text-[#E5A853]">menos puntos</strong> al
+            final de las rondas gana.
+          </p>
+
+          <div class="bg-[#522129] p-3 rounded-xl border border-[#E5A853]/20">
+            <h3 class="font-bold text-[#E5A853] mb-1">Contrato de Rondas:</h3>
+            <ul
+              class="list-disc list-inside space-y-1 text-xs text-[#FDF3E7]/90"
+            >
+              <li><strong>Ronda 1:</strong> 2 Tríos (6 cartas)</li>
+              <li><strong>Ronda 2:</strong> 1 Trío y 1 Escala (7 cartas)</li>
+              <li><strong>Ronda 3:</strong> 2 Escalas (8 cartas)</li>
+              <li><strong>Ronda 4:</strong> 3 Tríos (9 cartas)</li>
+              <li><strong>Ronda 5:</strong> 2 Tríos y 1 Escala (10 cartas)</li>
+              <li><strong>Ronda 6:</strong> 1 Trío y 2 Escalas (11 cartas)</li>
+              <li><strong>Ronda 7:</strong> 3 Escalas (12 cartas)</li>
+            </ul>
+          </div>
+
+          <p><strong class="text-[#E5A853]">Definiciones:</strong></p>
+          <ul class="list-disc list-inside space-y-1 text-xs text-[#FDF3E7]/85">
+            <li>
+              <strong>Trío:</strong> 3 o más cartas del mismo número (ej. 7♠ 7♥
+              7♦). Máximo 1 comodín por trío.
+            </li>
+            <li>
+              <strong>Escala:</strong> 4 o más cartas consecutivas de la
+              <strong>misma pinta</strong> (ej. 4♣ 5♣ 6♣ 7♣). El As vale como 1
+              o después de la K; se permiten hasta 2 comodines para completar
+              espacios. No se puede continuar de K a A y luego a 2.
+            </li>
+            <li>
+              <strong>Botar cartas:</strong> Una vez que te hayas bajado, puedes
+              agregar cartas de tu mano a tus propios juegos o a los de la CPU
+              haciendo clic en el grupo bajado.
+            </li>
+            <li>
+              <strong>Puntaje de cartas sobrantes:</strong> Cartas 2 al 10 valen
+              su número; J, Q, K valen 10 pts; As vale 20 pts; Joker vale 30
+              pts.
+            </li>
+          </ul>
+        </div>
+        <div class="mt-5 text-right">
+          <button
+            onclick="closeRulesModal()"
+            class="px-5 py-2 rounded-xl bg-gradient-to-r from-[#E5A853] to-[#C9863B] hover:brightness-110 text-[#240A0E] font-bold text-sm"
+          >
+            ¡Entendido!
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE FIN DE RONDA / FIN DE JUEGO -->
+    <div
+      id="round-end-modal"
+      class="fixed inset-0 bg-[#240A0E]/85 backdrop-blur-md hidden items-center justify-center z-50 p-4"
+    >
+      <div
+        class="bg-[#3B141A] border border-[#E5A853]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center"
+      >
+        <div
+          id="round-end-icon"
+          class="w-16 h-16 rounded-full bg-[#522129] border border-[#E5A853]/40 text-[#E5A853] flex items-center justify-center mx-auto text-3xl mb-3"
+        >
+          <i class="fa-solid fa-trophy"></i>
+        </div>
+        <h2
+          id="round-end-title"
+          class="text-2xl font-extrabold text-[#FDF3E7] mb-1"
+        >
+          ¡Ronda Terminada!
+        </h2>
+        <p id="round-end-subtitle" class="text-sm text-[#FDF3E7]/75 mb-4">
+          Alguien se quedó sin cartas.
+        </p>
+
+        <div
+          class="bg-[#522129] rounded-xl p-4 mb-5 border border-[#E5A853]/20 space-y-2 text-sm"
+        >
+          <div class="flex justify-between">
+            <span class="text-[#FDF3E7]/80">Puntos sumados Tú:</span>
+            <span id="round-player-pts" class="font-bold text-[#E5A853]"
+              >+0 pts</span
+            >
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[#FDF3E7]/80">Puntos sumados CPU:</span>
+            <span id="round-cpu-pts" class="font-bold text-[#C9863B]"
+              >+0 pts</span
+            >
+          </div>
+          <div
+            class="border-t border-[#E5A853]/20 pt-2 flex justify-between font-bold text-base text-[#FDF3E7]"
+          >
+            <span>Marcador Total:</span>
+            <span
+              >Tú
+              <span id="modal-total-player" class="text-[#E5A853]">0</span> -
+              <span id="modal-total-cpu" class="text-[#C9863B]">0</span>
+              CPU</span
+            >
+          </div>
+        </div>
+
+        <button
+          id="next-round-btn"
+          onclick="nextRound()"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-[#E5A853] to-[#C9863B] hover:brightness-110 text-[#240A0E] font-extrabold text-base shadow-lg transition"
+        >
+          Siguiente Ronda <i class="fa-solid fa-arrow-right ml-1"></i>
+        </button>
+      </div>
+    </div>
+
+    <script>
+      /* ==========================================================================
+           CONFIGURACIÓN Y ESTADO DEL JUEGO CARIOCA CHILENO
+           ========================================================================== */
+      const ROUNDS = [
+        { id: 1, name: "2 Tríos", trios: 2, scales: 0 },
+        { id: 2, name: "1 Trío y 1 Escala", trios: 1, scales: 1 },
+        { id: 3, name: "2 Escalas", trios: 0, scales: 2 },
+        { id: 4, name: "3 Tríos", trios: 3, scales: 0 },
+        { id: 5, name: "2 Tríos y 1 Escala", trios: 2, scales: 1 },
+        { id: 6, name: "1 Trío y 2 Escalas", trios: 1, scales: 2 },
+        { id: 7, name: "3 Escalas", trios: 0, scales: 3 },
+      ];
+
+      const SUITS = [
+        { id: "hearts", symbol: "♥", color: "suit-red", name: "Corazones" },
+        { id: "diamonds", symbol: "♦", color: "suit-red", name: "Diamantes" },
+        { id: "clubs", symbol: "♣", color: "suit-black", name: "Tréboles" },
+        { id: "spades", symbol: "♠", color: "suit-black", name: "Picas" },
+      ];
+
+      let state = {
+        roundIndex: 0,
+        deck: [],
+        discardPile: [],
+        playerHand: [],
+        cpuHand: [],
+        selectedCardIds: [],
+        playerMelds: [], // Array de objetos { type: 'trio'|'scale', cards: [] }
+        cpuMelds: [],
+        playerHasMelded: false,
+        cpuHasMelded: false,
+        turn: "player", // 'player' | 'cpu'
+        turnPhase: "draw", // 'draw' | 'action'
+        playerScore: 0,
+        cpuScore: 0,
+        soundEnabled: true,
+        lastDrawnUid: null,
+        lastMeldUids: [],
+      };
+
+      /* ==========================================================================
+           SISTEMA DE SONIDO CON TONE.JS (Sin URLs externas)
+           ========================================================================== */
+      let synth = null;
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!synth) {
+            synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            synth.volume.value = -8;
+          }
+          if (Tone.context.state !== "running") Tone.start();
+
+          if (type === "draw") synth.triggerAttackRelease("C5", "32n");
+          if (type === "select") synth.triggerAttackRelease("E5", "64n");
+          if (type === "discard") synth.triggerAttackRelease("A4", "32n");
+          if (type === "meld")
+            synth.triggerAttackRelease(["C5", "E5", "G5"], "16n");
+          if (type === "win")
+            synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n");
+          if (type === "error") synth.triggerAttackRelease("F3", "16n");
+        } catch (e) {
+          /* Ignorar si el navegador bloquea audio antes de interacción */
+        }
+      }
+
+      function toggleSound() {
+        state.soundEnabled = !state.soundEnabled;
+        const icon = document.querySelector("#sound-btn i");
+        icon.className = state.soundEnabled
+          ? "fa-solid fa-volume-high text-[#FDF3E7]"
+          : "fa-solid fa-volume-xmark text-[#C9863B]";
+      }
+
+      /* ==========================================================================
+           CREACIÓN DE MAZO Y REPARTO (2 Barajas Inglesas + 4 Jokers = 108 cartas)
+           ========================================================================== */
+      function createDeck() {
+        let cards = [];
+        let uid = 1;
+        for (let d = 0; d < 2; d++) {
+          for (let suit of SUITS) {
+            for (let val = 1; val <= 13; val++) {
+              cards.push({
+                uid: uid++,
+                value: val,
+                suit: suit.id,
+                deckId: d,
+                symbol: suit.symbol,
+                color: suit.color,
+                isJoker: false,
+              });
+            }
+          }
+          // 2 Jokers por baraja
+          for (let j = 0; j < 2; j++) {
+            cards.push({
+              uid: uid++,
+              value: 0,
+              suit: "joker",
+              deckId: d,
+              symbol: "★",
+              color: "suit-joker",
+              isJoker: true,
+            });
+          }
+        }
+        return shuffle(cards);
+      }
+
+      function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+      }
+
+      function startRound() {
+        const round = ROUNDS[state.roundIndex];
+        state.deck = createDeck();
+        state.discardPile = [];
+        state.playerHand = [];
+        state.cpuHand = [];
+        state.selectedCardIds = [];
+        state.playerMelds = [];
+        state.cpuMelds = [];
+        state.playerHasMelded = false;
+        state.cpuHasMelded = false;
+        state.lastDrawnUid = null;
+        state.lastMeldUids = [];
+        state.turn = "player";
+        state.turnPhase = "draw";
+
+        // Repartir 12 cartas a cada jugador
+        for (let i = 0; i < 12; i++) {
+          state.playerHand.push(state.deck.pop());
+          state.cpuHand.push(state.deck.pop());
+        }
+
+        // Primera carta al pozo
+        state.discardPile.push(state.deck.pop());
+
+        sortHand("value", false);
+        updateUI();
+        setMessage(
+          `<strong>Ronda ${round.id}: ${round.name}</strong>. Tu turno: roba una carta del Mazo o del Pozo.`,
+        );
+      }
+
+      /* ==========================================================================
+           UTILIDADES DE VISUALIZACIÓN DE CARTAS
+           ========================================================================== */
+      function getCardLabel(val) {
+        if (val === 0) return "JKR";
+        if (val === 1) return "A";
+        if (val === 11) return "J";
+        if (val === 12) return "Q";
+        if (val === 13) return "K";
+        return val.toString();
+      }
+
+      function getCardPoints(card) {
+        if (card.isJoker) return 30;
+        if (card.value === 1) return 20;
+        if (card.value >= 11) return 10;
+        return card.value;
+      }
+
+      function createCardHTML(
+        card,
+        isMini = false,
+        isSelected = false,
+        isSelectable = true,
+        fanIndex = null,
+        fanCount = 0,
+      ) {
+        const label = card.isJoker
+          ? "Joker"
+          : `${getCardLabel(card.value)} de ${SUITS.find((suit) => suit.id === card.suit)?.name ?? card.suit}`;
+        const selectedClass = isSelected ? "selected" : "";
+        const miniClass = isMini ? "mini" : "";
+        const animationClass =
+          card.uid === state.lastDrawnUid
+            ? "card-draw-enter"
+            : state.lastMeldUids.includes(card.uid)
+              ? "card-meld-enter"
+              : "";
+        const selectHandler = isSelectable
+          ? `onclick="toggleCardSelection(${card.uid})"`
+          : "";
+        const fanPosition =
+          fanCount > 1 ? (fanIndex / (fanCount - 1)) * 2 - 1 : 0;
+        const fanClass = fanCount > 0 ? "fan-card" : "";
+        const fanStyle =
+          fanCount > 0
+            ? `style="--fan-angle: ${(fanPosition * 18).toFixed(2)}deg; --fan-rise: ${(-Math.abs(fanPosition) * 12).toFixed(1)}px; --fan-layer: ${fanIndex + 1};"`
+            : "";
+        const rank = card.isJoker
+          ? card.deckId === 0
+            ? "hearts-joker"
+            : "clubs-joker"
+          : `${card.suit}-${card.value === 1 ? "a" : card.value === 11 ? "j" : card.value === 12 ? "q" : card.value === 13 ? "k" : card.value}`;
+        return `
+                <div ${selectHandler} ${fanStyle} onanimationend="this.classList.remove('card-draw-enter', 'card-meld-enter')" class="playing-card ${miniClass} ${selectedClass} ${animationClass} ${fanClass}" aria-label="${label}" title="${label}">
+                    <img class="playing-card-image" src="cartas/${rank}.webp" alt="${label}" draggable="false" />
+                </div>
+            `;
+      }
+
+      /* ==========================================================================
+           ACCIONES DEL JUGADOR (Robar, Seleccionar, Bajar, Botar)
+           ========================================================================== */
+      function drawFromDeck() {
+        if (state.turn !== "player" || state.turnPhase !== "draw") {
+          setMessage(
+            "⚠️ No puedes robar ahora. Debes botar una carta para terminar tu turno.",
+          );
+          playSound("error");
+          return;
+        }
+        if (state.deck.length === 0) reshuffleDiscardIntoDeck();
+
+        const card = state.deck.pop();
+        state.playerHand.push(card);
+        state.lastDrawnUid = card.uid;
+        state.turnPhase = "action";
+        playSound("draw");
+        updateUI();
+        setMessage(
+          `Robaste <strong>${getCardLabel(card.value)}${card.isJoker ? " Joker" : card.symbol}</strong> del mazo. Ahora puedes bajarte o botar una carta.`,
+        );
+      }
+
+      function drawFromDiscard() {
+        if (state.turn !== "player" || state.turnPhase !== "draw") {
+          setMessage("⚠️ No puedes robar del pozo ahora.");
+          playSound("error");
+          return;
+        }
+        if (state.discardPile.length === 0) return;
+
+        const card = state.discardPile.pop();
+        state.playerHand.push(card);
+        state.lastDrawnUid = card.uid;
+        state.turnPhase = "action";
+        playSound("draw");
+        updateUI();
+        setMessage(
+          `Tomaste <strong>${getCardLabel(card.value)}${card.isJoker ? " Joker" : card.symbol}</strong> del pozo. Selecciona una carta para botar.`,
+        );
+      }
+
+      function reshuffleDiscardIntoDeck() {
+        if (state.discardPile.length <= 1) return;
+        const topCard = state.discardPile.pop();
+        state.deck = shuffle([...state.discardPile]);
+        state.discardPile = [topCard];
+        setMessage("🔄 Se acabó el mazo. Se barajó el pozo nuevamente.");
+      }
+
+      function toggleCardSelection(uid) {
+        if (state.turn !== "player") return;
+        const idx = state.selectedCardIds.indexOf(uid);
+        if (idx > -1) {
+          state.selectedCardIds.splice(idx, 1);
+        } else {
+          state.selectedCardIds.push(uid);
+        }
+        playSound("select");
+        updateUI();
+      }
+
+      function sortHand(by, playAudio = true) {
+        if (by === "value") {
+          state.playerHand.sort(
+            (a, b) => (a.isJoker ? 99 : a.value) - (b.isJoker ? 99 : b.value),
+          );
+        } else {
+          state.playerHand.sort((a, b) => {
+            if (a.suit === b.suit) return a.value - b.value;
+            return a.suit.localeCompare(b.suit);
+          });
+        }
+        if (playAudio) playSound("select");
+        updateUI();
+      }
+
+      function discardSelected() {
+        if (state.turn !== "player" || state.turnPhase !== "action") {
+          setMessage("⚠️ Primero debes robar una carta antes de botar.");
+          playSound("error");
+          return;
+        }
+        if (state.selectedCardIds.length !== 1) {
+          setMessage(
+            "⚠️ Selecciona exactamente <strong>1 carta</strong> para botar al pozo.",
+          );
+          playSound("error");
+          return;
+        }
+
+        const cardUid = state.selectedCardIds[0];
+        const cardIndex = state.playerHand.findIndex((c) => c.uid === cardUid);
+        const [discarded] = state.playerHand.splice(cardIndex, 1);
+        state.discardPile.push(discarded);
+        state.selectedCardIds = [];
+        playSound("discard");
+
+        // Verificar si el jugador se quedó sin cartas (Cortó)
+        if (state.playerHand.length === 0) {
+          handleRoundWin("player");
+          return;
+        }
+
+        // Pasar turno a la CPU
+        state.turn = "cpu";
+        state.turnPhase = "draw";
+        updateUI();
+        setMessage("Turno de la CPU...");
+        setTimeout(cpuTurn, 900);
+      }
+
+      /* ==========================================================================
+           VALIDACIÓN DE JUEGOS (TRÍOS Y ESCALAS)
+           ========================================================================== */
+      function isValidTrio(cards) {
+        if (cards.length < 3) return false;
+        const jokers = cards.filter((c) => c.isJoker);
+        const normals = cards.filter((c) => !c.isJoker);
+        if (jokers.length > 1) return false; // Máximo 1 comodín por trío
+        if (normals.length === 0) return false;
+
+        const targetValue = normals[0].value;
+        return normals.every((c) => c.value === targetValue);
+      }
+
+      function isValidScale(cards) {
+        if (cards.length < 4) return false;
+        const jokers = cards.filter((c) => c.isJoker);
+        const normals = cards.filter((c) => !c.isJoker);
+        if (jokers.length > 2 || normals.length < 2) return false;
+
+        // Todas las cartas normales deben ser de la misma pinta
+        const targetSuit = normals[0].suit;
+        if (!normals.every((c) => c.suit === targetSuit)) return false;
+
+        // Ordenar valores (probar As como 1 y As como 14)
+        const valuesAsLow = normals.map((c) => c.value).sort((a, b) => a - b);
+        const valuesAsHigh = normals
+          .map((c) => (c.value === 1 ? 14 : c.value))
+          .sort((a, b) => a - b);
+
+        return (
+          checkConsecutiveWithJokers(valuesAsLow, jokers.length, 1, 13) ||
+          checkConsecutiveWithJokers(valuesAsHigh, jokers.length, 2, 14)
+        );
+      }
+
+      function checkConsecutiveWithJokers(
+        sortedVals,
+        jokerCount,
+        minRank,
+        maxRank,
+      ) {
+        // No puede haber números repetidos en una escala
+        for (let i = 1; i < sortedVals.length; i++) {
+          if (sortedVals[i] === sortedVals[i - 1]) return false;
+        }
+        const sequenceLength = sortedVals.length + jokerCount;
+        if (sequenceLength > maxRank - minRank + 1) return false;
+
+        // Debe existir una ventana legal (A-2-...-K o 2-...-K-A)
+        // que contenga todas las cartas y permita ubicar los comodines.
+        const firstStart = Math.max(
+          minRank,
+          sortedVals[sortedVals.length - 1] - sequenceLength + 1,
+        );
+        const lastStart = Math.min(
+          sortedVals[0],
+          maxRank - sequenceLength + 1,
+        );
+        return firstStart <= lastStart;
+      }
+
+      function sortScaleCards(cards) {
+        const normals = cards.filter((c) => !c.isJoker);
+        const jokers = [...cards.filter((c) => c.isJoker)];
+        const useHighAce =
+          normals.some((c) => c.value >= 11) &&
+          normals.some((c) => c.value === 1);
+
+        normals.sort((a, b) => {
+          const va = useHighAce && a.value === 1 ? 14 : a.value;
+          const vb = useHighAce && b.value === 1 ? 14 : b.value;
+          return va - vb;
+        });
+
+        let result = [];
+        for (let i = 0; i < normals.length; i++) {
+          result.push(normals[i]);
+          if (i < normals.length - 1) {
+            const curr =
+              useHighAce && normals[i].value === 1 ? 14 : normals[i].value;
+            const next =
+              useHighAce && normals[i + 1].value === 1
+                ? 14
+                : normals[i + 1].value;
+            let gap = next - curr - 1;
+            while (gap > 0 && jokers.length > 0) {
+              result.push(jokers.pop());
+              gap--;
+            }
+          }
+        }
+        while (jokers.length > 0) result.push(jokers.pop());
+        return result;
+      }
+
+      // Intentar bajarse con las cartas seleccionadas
+      function attemptMeld() {
+        if (state.turn !== "player" || state.turnPhase !== "action") {
+          setMessage("⚠️ Solo puedes bajarte en tu turno después de robar.");
+          playSound("error");
+          return;
+        }
+        if (state.playerHasMelded) {
+          setMessage(
+            "ℹ️ Ya estás bajado. Haz clic sobre un juego en la mesa para botar cartas individuales.",
+          );
+          return;
+        }
+
+        const selectedCards = state.playerHand.filter((c) =>
+          state.selectedCardIds.includes(c.uid),
+        );
+        const round = ROUNDS[state.roundIndex];
+        const foundMelds = findContractInSelection(
+          selectedCards,
+          round.trios,
+          round.scales,
+        );
+
+        if (!foundMelds) {
+          setMessage(
+            `❌ Las cartas seleccionadas no cumplen el contrato de la ronda (<strong>${round.name}</strong>). Revisa que los tríos tengan 3+ cartas iguales y las escalas 4+ consecutivas de la misma pinta.`,
+          );
+          playSound("error");
+          return;
+        }
+
+        // Ejecutar bajada
+        state.playerMelds = foundMelds;
+        state.playerHasMelded = true;
+        const usedUids = foundMelds.flatMap((m) => m.cards.map((c) => c.uid));
+        state.lastMeldUids = usedUids;
+        state.playerHand = state.playerHand.filter(
+          (c) => !usedUids.includes(c.uid),
+        );
+        state.selectedCardIds = [];
+        playSound("meld");
+
+        if (state.playerHand.length === 0) {
+          handleRoundWin("player");
+          return;
+        }
+
+        updateUI();
+        setMessage(
+          "🎉 <strong>¡Te has bajado exitosamente!</strong> Ahora puedes agregar cartas a los juegos en mesa o botar una carta al pozo.",
+        );
+      }
+
+      // Busca las combinaciones válidas del contrato; cartas seleccionadas
+      // sobrantes permanecen en la mano del jugador.
+      function findContractInSelection(cards, reqTrios, reqScales) {
+        const totalReqCards = reqTrios * 3 + reqScales * 4;
+        if (cards.length < totalReqCards) return null;
+
+        function backtrack(remaining, triosLeft, scalesLeft, currentGroups) {
+          if (triosLeft === 0 && scalesLeft === 0) {
+            return currentGroups;
+          }
+
+          const minCardsForRest = triosLeft * 3 + scalesLeft * 4;
+          if (remaining.length < minCardsForRest) return null;
+
+          // Intentar tríos de 3 o más cartas, reservando el mínimo
+          // necesario para los grupos que aún faltan.
+          if (triosLeft > 0) {
+            const maxSize = remaining.length - (minCardsForRest - 3);
+            for (let size = 3; size <= maxSize; size++) {
+              for (const combo of getCombinations(remaining, size)) {
+                if (!isValidTrio(combo)) continue;
+                const nextRem = remaining.filter((card) => !combo.includes(card));
+                const res = backtrack(nextRem, triosLeft - 1, scalesLeft, [
+                  ...currentGroups,
+                  { type: "trio", cards: combo },
+                ]);
+                if (res) return res;
+              }
+            }
+          }
+
+          // Intentar escalas de 4 o más cartas de la misma pinta.
+          if (scalesLeft > 0) {
+            const maxSize = remaining.length - (minCardsForRest - 4);
+            for (let size = 4; size <= maxSize; size++) {
+              for (const combo of getCombinations(remaining, size)) {
+                if (!isValidScale(combo)) continue;
+                const nextRem = remaining.filter((card) => !combo.includes(card));
+                const res = backtrack(nextRem, triosLeft, scalesLeft - 1, [
+                  ...currentGroups,
+                  { type: "scale", cards: sortScaleCards(combo) },
+                ]);
+                if (res) return res;
+              }
+            }
+          }
+          return null;
+        }
+
+        return backtrack(cards, reqTrios, reqScales, []);
+      }
+
+      function getCombinations(arr, k) {
+        if (k === 0) return [[]];
+        if (arr.length < k) return [];
+        const [first, ...rest] = arr;
+        const withFirst = getCombinations(rest, k - 1).map((c) => [
+          first,
+          ...c,
+        ]);
+        const withoutFirst = getCombinations(rest, k);
+        return [...withFirst, ...withoutFirst];
+      }
+
+      /* ==========================================================================
+           BOTAR CARTAS EN JUEGOS YA BAJADOS (Lay-off)
+           ========================================================================== */
+      function addToExistingMeld(owner, meldIndex) {
+        if (state.turn !== "player" || state.turnPhase !== "action") {
+          setMessage(
+            "⚠️ Solo puedes agregar cartas en tu turno después de robar.",
+          );
+          playSound("error");
+          return;
+        }
+        if (!state.playerHasMelded) {
+          setMessage(
+            "⚠️ Primero debes <strong>bajarte</strong> tú antes de poder botar cartas en juegos de la mesa.",
+          );
+          playSound("error");
+          return;
+        }
+        if (state.selectedCardIds.length !== 1) {
+          setMessage(
+            "⚠️ Selecciona <strong>1 carta</strong> de tu mano para agregarla a este grupo.",
+          );
+          playSound("error");
+          return;
+        }
+
+        const targetList =
+          owner === "player" ? state.playerMelds : state.cpuMelds;
+        const targetMeld = targetList[meldIndex];
+        const cardUid = state.selectedCardIds[0];
+        const card = state.playerHand.find((c) => c.uid === cardUid);
+
+        const testCards = [...targetMeld.cards, card];
+        let valid = false;
+
+        if (targetMeld.type === "trio" && isValidTrio(testCards)) {
+          targetMeld.cards = testCards;
+          valid = true;
+        } else if (targetMeld.type === "scale" && isValidScale(testCards)) {
+          targetMeld.cards = sortScaleCards(testCards);
+          valid = true;
+        }
+
+        if (!valid) {
+          setMessage("❌ Esa carta no encaja en este juego.");
+          playSound("error");
+          return;
+        }
+
+        // Quitar carta de la mano
+        state.playerHand = state.playerHand.filter((c) => c.uid !== cardUid);
+        state.selectedCardIds = [];
+        state.lastMeldUids = [cardUid];
+        playSound("meld");
+
+        if (state.playerHand.length === 0) {
+          handleRoundWin("player");
+          return;
+        }
+
+        updateUI();
+        setMessage(
+          "✅ ¡Carta agregada al juego! Puedes seguir botando cartas o descartar al pozo.",
+        );
+      }
+
+      /* ==========================================================================
+           INTELIGENCIA ARTIFICIAL DE LA CPU
+           ========================================================================== */
+      function cpuTurn() {
+        if (state.turn !== "cpu") return;
+
+        // 1. Decidir si robar del pozo o del mazo
+        const topDiscard = state.discardPile[state.discardPile.length - 1];
+        let drewFromDiscard = false;
+        let drawnCard;
+
+        if (topDiscard && (topDiscard.isJoker || cpuNeedsCard(topDiscard))) {
+          drawnCard = state.discardPile.pop();
+          state.cpuHand.push(drawnCard);
+          drewFromDiscard = true;
+        } else {
+          if (state.deck.length === 0) reshuffleDiscardIntoDeck();
+          drawnCard = state.deck.pop();
+          state.cpuHand.push(drawnCard);
+        }
+
+        state.lastDrawnUid = drawnCard?.uid ?? null;
+        updateUI();
+        setMessage(
+          drewFromDiscard
+            ? "🤖 La CPU tomó carta del Pozo..."
+            : "🤖 La CPU robó del Mazo...",
+        );
+
+        setTimeout(() => {
+          // 2. Intentar bajarse si aún no lo ha hecho
+          if (!state.cpuHasMelded) {
+            const round = ROUNDS[state.roundIndex];
+            const cpuContract = findBestCpuContract(
+              state.cpuHand,
+              round.trios,
+              round.scales,
+            );
+            if (cpuContract) {
+              state.cpuMelds = cpuContract;
+              state.cpuHasMelded = true;
+              const usedUids = cpuContract.flatMap((m) =>
+                m.cards.map((c) => c.uid),
+              );
+              state.lastMeldUids = usedUids;
+              state.cpuHand = state.cpuHand.filter(
+                (c) => !usedUids.includes(c.uid),
+              );
+              playSound("meld");
+              setMessage("🤖 ¡La CPU se ha bajado!");
+            }
+          }
+
+          // 3. Si la CPU ya está bajada, intentar botar cartas en melds existentes
+          if (state.cpuHasMelded && state.cpuHand.length > 1) {
+            cpuLayOffCards();
+          }
+
+          // Verificar si cortó antes de descartar
+          if (state.cpuHand.length === 0) {
+            handleRoundWin("cpu");
+            return;
+          }
+
+          // 4. Descartar la carta menos útil (mayor puntaje que no forme pareja/proyecto)
+          const discardIndex = chooseCpuDiscard();
+          const [discarded] = state.cpuHand.splice(discardIndex, 1);
+          state.discardPile.push(discarded);
+          playSound("discard");
+
+          if (state.cpuHand.length === 0) {
+            handleRoundWin("cpu");
+            return;
+          }
+
+          // Devolver turno al jugador
+          state.turn = "player";
+          state.turnPhase = "draw";
+          updateUI();
+          setMessage(
+            `La CPU botó <strong>${getCardLabel(discarded.value)}${discarded.isJoker ? " Joker" : discarded.symbol}</strong>. ¡Tu turno!`,
+          );
+        }, 900);
+      }
+
+      function cpuNeedsCard(card) {
+        const sameVal = state.cpuHand.filter(
+          (c) => !c.isJoker && c.value === card.value,
+        ).length;
+        const nearSuit = state.cpuHand.filter(
+          (c) =>
+            !c.isJoker &&
+            c.suit === card.suit &&
+            Math.abs(c.value - card.value) <= 2,
+        ).length;
+        return sameVal >= 2 || nearSuit >= 2;
+      }
+
+      function findBestCpuContract(hand, reqTrios, reqScales) {
+        return findContractInSelection(hand, reqTrios, reqScales);
+      }
+
+      function cpuLayOffCards() {
+        const allMelds = [...state.cpuMelds, ...state.playerMelds];
+        const laidOffUids = [];
+        for (let i = state.cpuHand.length - 1; i >= 0; i--) {
+          if (state.cpuHand.length <= 1) break; // Guardar al menos 1 para descartar
+          const card = state.cpuHand[i];
+          for (let meld of allMelds) {
+            const test = [...meld.cards, card];
+            if (meld.type === "trio" && isValidTrio(test)) {
+              meld.cards = test;
+              laidOffUids.push(card.uid);
+              state.cpuHand.splice(i, 1);
+              break;
+            } else if (meld.type === "scale" && isValidScale(test)) {
+              meld.cards = sortScaleCards(test);
+              laidOffUids.push(card.uid);
+              state.cpuHand.splice(i, 1);
+              break;
+            }
+          }
+        }
+        state.lastMeldUids = [...new Set([...state.lastMeldUids, ...laidOffUids])];
+      }
+
+      function chooseCpuDiscard() {
+        let bestIdx = 0;
+        let worstUtility = Infinity;
+
+        state.cpuHand.forEach((card, idx) => {
+          if (card.isJoker) return; // Nunca botar un Joker
+          const sameVal = state.cpuHand.filter(
+            (c) => c.value === card.value,
+          ).length;
+          const sameSuitNear = state.cpuHand.filter(
+            (c) => c.suit === card.suit && Math.abs(c.value - card.value) <= 2,
+          ).length;
+          // Menor utilidad = candidata a ser botada (penalizando cartas altas)
+          const utility =
+            sameVal * 15 + sameSuitNear * 10 - getCardPoints(card);
+          if (utility < worstUtility) {
+            worstUtility = utility;
+            bestIdx = idx;
+          }
+        });
+        return bestIdx;
+      }
+
+      /* ==========================================================================
+           FIN DE RONDA Y CÁLCULO DE PUNTAJES
+           ========================================================================== */
+      function handleRoundWin(winner) {
+        playSound("win");
+        const playerAdded = state.playerHand.reduce(
+          (sum, c) => sum + getCardPoints(c),
+          0,
+        );
+        const cpuAdded = state.cpuHand.reduce(
+          (sum, c) => sum + getCardPoints(c),
+          0,
+        );
+
+        state.playerScore += playerAdded;
+        state.cpuScore += cpuAdded;
+        updateUI();
+
+        const modal = document.getElementById("round-end-modal");
+        const title = document.getElementById("round-end-title");
+        const subtitle = document.getElementById("round-end-subtitle");
+        const nextBtn = document.getElementById("next-round-btn");
+
+        title.textContent =
+          winner === "player"
+            ? "¡Cortaste y Ganaste la Ronda!"
+            : "La CPU Cortó la Ronda";
+        subtitle.textContent =
+          winner === "player"
+            ? "Te quedaste sin cartas y sumaste 0 puntos."
+            : "La CPU se quedó sin cartas primero.";
+
+        document.getElementById("round-player-pts").textContent =
+          `+${playerAdded} pts`;
+        document.getElementById("round-cpu-pts").textContent =
+          `+${cpuAdded} pts`;
+        document.getElementById("modal-total-player").textContent =
+          state.playerScore;
+        document.getElementById("modal-total-cpu").textContent = state.cpuScore;
+
+        if (state.roundIndex >= ROUNDS.length - 1) {
+          const finalWinner =
+            state.playerScore < state.cpuScore
+              ? "🏆 ¡FELICIDADES! Ganaste la partida de Carioca."
+              : state.playerScore > state.cpuScore
+                ? "🤖 La CPU ganó la partida por menor puntaje."
+                : "🤝 ¡Empate técnico!";
+          subtitle.textContent = finalWinner;
+          nextBtn.innerHTML =
+            'Jugar Nueva Partida <i class="fa-solid fa-rotate-right ml-1"></i>';
+        } else {
+          nextBtn.innerHTML =
+            'Siguiente Ronda <i class="fa-solid fa-arrow-right ml-1"></i>';
+        }
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function nextRound() {
+        const modal = document.getElementById("round-end-modal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+
+        if (state.roundIndex >= ROUNDS.length - 1) {
+          resetGame();
+        } else {
+          state.roundIndex++;
+          startRound();
+        }
+      }
+
+      function resetGame() {
+        state.roundIndex = 0;
+        state.playerScore = 0;
+        state.cpuScore = 0;
+        startRound();
+      }
+
+      /* ==========================================================================
+           ACTUALIZACIÓN DE LA INTERFAZ (DOM)
+           ========================================================================== */
+      function setMessage(html) {
+        document.getElementById("game-message").innerHTML = html;
+      }
+
+      function updateUI() {
+        const round = ROUNDS[state.roundIndex];
+        document.getElementById("round-title").textContent =
+          `Ronda ${round.id} de ${ROUNDS.length}: ${round.name}`;
+        document.getElementById("player-score").textContent =
+          `${state.playerScore} pts`;
+        document.getElementById("cpu-score").textContent =
+          `${state.cpuScore} pts`;
+        document.getElementById("deck-count").textContent = state.deck.length;
+
+        // Indicador de turno
+        const turnBadge = document.getElementById("turn-indicator");
+        if (state.turn === "player") {
+          turnBadge.className =
+            "px-3 py-1 rounded-full text-xs font-bold bg-[#E5A853] text-[#240A0E] shadow-md";
+          turnBadge.textContent =
+            state.turnPhase === "draw"
+              ? "Tu turno: Roba carta"
+              : "Tu turno: Bájate o Bota";
+        } else {
+          turnBadge.className =
+            "px-3 py-1 rounded-full text-xs font-bold bg-[#C9863B] text-[#FDF3E7] shadow-md";
+          turnBadge.textContent = "Turno de la CPU...";
+        }
+
+        // Pozo
+        const discardDiv = document.getElementById("discard-pile");
+        if (state.discardPile.length > 0) {
+          const topCard = state.discardPile[state.discardPile.length - 1];
+          discardDiv.innerHTML = createCardHTML(topCard, false, false, false);
+          discardDiv.classList.remove(
+            "border-2",
+            "border-dashed",
+            "border-[#E5A853]/40",
+          );
+        } else {
+          discardDiv.innerHTML =
+            '<span class="text-xs text-[#FDF3E7]/50 text-center px-1">Pozo vacío</span>';
+          discardDiv.classList.add(
+            "border-2",
+            "border-dashed",
+            "border-[#E5A853]/40",
+          );
+        }
+
+        // Mano CPU
+        const cpuHandDiv = document.getElementById("cpu-hand");
+        cpuHandDiv.innerHTML = state.cpuHand
+          .map(
+            (card) => `
+                <div onanimationend="this.classList.remove('card-back-enter')" class="w-11 h-16 md:w-12 md:h-[72px] rounded-lg card-back ${card.deckId === 1 ? "card-back-blue" : ""} ${card.uid === state.lastDrawnUid ? "card-back-enter" : ""} shadow-md"></div>
+            `,
+          )
+          .join("");
+        document.getElementById("cpu-card-count").textContent =
+          `${state.cpuHand.length} cartas`;
+
+        // Badges de bajada
+        const pBadge = document.getElementById("player-status-badge");
+        pBadge.textContent = state.playerHasMelded ? "¡Bajado!" : "No bajado";
+        pBadge.className = state.playerHasMelded
+          ? "text-[11px] bg-[#E5A853] text-[#240A0E] font-bold px-2 py-0.5 rounded-full"
+          : "text-[11px] bg-[#3B141A] px-2 py-0.5 rounded-full text-[#FDF3E7]/75";
+
+        const cBadge = document.getElementById("cpu-status-badge");
+        cBadge.textContent = state.cpuHasMelded ? "¡Bajado!" : "No bajado";
+        cBadge.className = state.cpuHasMelded
+          ? "text-[11px] bg-[#E5A853] text-[#240A0E] font-bold px-2 py-0.5 rounded-full"
+          : "text-[11px] bg-[#3B141A] px-2 py-0.5 rounded-full text-[#FDF3E7]/75";
+
+        // Renderizar juegos bajados (Melds)
+        renderMelds("player-melds", state.playerMelds, "player");
+        renderMelds("cpu-melds", state.cpuMelds, "cpu");
+
+        // Mano del jugador
+        const playerHandDiv = document.getElementById("player-hand");
+        playerHandDiv.innerHTML = state.playerHand
+          .map((card, index) =>
+            createCardHTML(
+              card,
+              false,
+              state.selectedCardIds.includes(card.uid),
+              true,
+              index,
+              state.playerHand.length,
+            ),
+          )
+          .join("");
+        document.getElementById("player-hand-count").textContent =
+          state.playerHand.length;
+        document.getElementById("selection-hint").textContent =
+          `Seleccionadas: ${state.selectedCardIds.length}`;
+
+        // Estado de botones
+        const btnMeld = document.getElementById("btn-meld");
+        const btnDiscard = document.getElementById("btn-discard");
+        const minContractCards = round.trios * 3 + round.scales * 4;
+
+        btnMeld.disabled = !(
+          state.turn === "player" &&
+          state.turnPhase === "action" &&
+          !state.playerHasMelded &&
+          state.selectedCardIds.length >= minContractCards
+        );
+        btnDiscard.disabled = !(
+          state.turn === "player" &&
+          state.turnPhase === "action" &&
+          state.selectedCardIds.length === 1
+        );
+        state.lastDrawnUid = null;
+        state.lastMeldUids = [];
+      }
+
+      function renderMelds(containerId, melds, owner) {
+        const container = document.getElementById(containerId);
+        if (melds.length === 0) {
+          container.innerHTML = `<span class="text-xs text-[#FDF3E7]/50 italic">${owner === "player" ? 'Selecciona las cartas requeridas y pulsa "Bajar Juego"' : "Aún no se ha bajado"}</span>`;
+          return;
+        }
+
+        container.innerHTML = melds
+          .map(
+            (meld, idx) => `
+                <div onclick="addToExistingMeld('${owner}', ${idx})" 
+                     title="Haz clic para agregar una carta seleccionada a este grupo"
+                     class="flex -space-x-4 bg-[#3B141A]/70 hover:bg-[#E5A853]/20 border border-[#E5A853]/25 hover:border-[#E5A853] rounded-xl p-1.5 cursor-pointer transition">
+                    ${meld.cards.map((c) => createCardHTML(c, true, false, false)).join("")}
+                </div>
+            `,
+          )
+          .join("");
+      }
+
+      function openRulesModal() {
+        const modal = document.getElementById("rules-modal");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function closeRulesModal() {
+        const modal = document.getElementById("rules-modal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      // Iniciar partida al cargar
+      window.onload = startRound;
+    </script>
+  </body>
+</html>
