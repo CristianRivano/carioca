@@ -27,7 +27,7 @@
 
       body {
         font-family: "Poppins", sans-serif;
-        background: #3B141A;
+        background: #3b141a;
         color: var(--color-text-primary);
         user-select: none;
         overflow-x: hidden;
@@ -44,8 +44,8 @@
 
       /* Diseño de Cartas */
       .playing-card {
-        width: 72px;
-        height: 104px;
+        width: 70px;
+        height: 98px;
         background: transparent;
         border-radius: 8px;
         box-shadow:
@@ -66,8 +66,8 @@
 
       @media (min-width: 768px) {
         .playing-card {
-          width: 84px;
-          height: 120px;
+          width: 90px;
+          height: 126px;
           padding: 6px 8px;
         }
       }
@@ -87,8 +87,8 @@
       }
 
       .playing-card.mini {
-        width: 52px;
-        height: 76px;
+        width: 50px;
+        height: 70px;
         padding: 3px 4px;
         font-size: 0.75rem;
         cursor: default;
@@ -256,27 +256,6 @@
     <header
       class="bg-[#240A0E]/85 backdrop-blur-md border-b border-[#E5A853]/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-40"
     >
-      <div class="flex items-center gap-3">
-        <div
-          class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#E5A853] to-[#C9863B] flex items-center justify-center shadow-lg text-[#240A0E] font-extrabold text-lg"
-        >
-          <i class="fa-solid fa-crown"></i>
-        </div>
-        <div>
-          <h1
-            class="font-extrabold text-base md:text-lg tracking-wide text-[#E5A853] leading-tight"
-          >
-            CARIOCA
-          </h1>
-          <p
-            id="round-title"
-            class="text-xs md:text-sm text-[#FDF3E7]/80 font-semibold"
-          >
-            Ronda 1: 2 Tríos
-          </p>
-        </div>
-      </div>
-
       <!-- Marcador -->
       <div
         class="flex items-center gap-3 md:gap-6 bg-[#522129]/70 px-3 py-1.5 rounded-xl border border-[#E5A853]/25 text-xs md:text-sm"
@@ -413,7 +392,7 @@
             <div
               id="discard-pile"
               onclick="drawFromDiscard()"
-              class="w-[72px] h-[104px] md:w-[84px] md:h-[120px] rounded-lg border-2 border-dashed border-[#E5A853]/40 flex items-center justify-center bg-[#522129]/40 relative"
+              class="w-[70px] h-[98px] md:w-[90px] md:h-[126px] rounded-lg border-2 border-dashed border-[#E5A853]/40 flex items-center justify-center bg-[#522129]/40 relative"
             >
               <span class="text-xs text-[#FDF3E7]/50 text-center px-1"
                 >Pozo vacío</span
@@ -1043,10 +1022,7 @@
           minRank,
           sortedVals[sortedVals.length - 1] - sequenceLength + 1,
         );
-        const lastStart = Math.min(
-          sortedVals[0],
-          maxRank - sequenceLength + 1,
-        );
+        const lastStart = Math.min(sortedVals[0], maxRank - sequenceLength + 1);
         return firstStart <= lastStart;
       }
 
@@ -1159,7 +1135,9 @@
             for (let size = 3; size <= maxSize; size++) {
               for (const combo of getCombinations(remaining, size)) {
                 if (!isValidTrio(combo)) continue;
-                const nextRem = remaining.filter((card) => !combo.includes(card));
+                const nextRem = remaining.filter(
+                  (card) => !combo.includes(card),
+                );
                 const res = backtrack(nextRem, triosLeft - 1, scalesLeft, [
                   ...currentGroups,
                   { type: "trio", cards: combo },
@@ -1175,7 +1153,9 @@
             for (let size = 4; size <= maxSize; size++) {
               for (const combo of getCombinations(remaining, size)) {
                 if (!isValidScale(combo)) continue;
-                const nextRem = remaining.filter((card) => !combo.includes(card));
+                const nextRem = remaining.filter(
+                  (card) => !combo.includes(card),
+                );
                 const res = backtrack(nextRem, triosLeft, scalesLeft - 1, [
                   ...currentGroups,
                   { type: "scale", cards: sortScaleCards(combo) },
@@ -1391,7 +1371,9 @@
             }
           }
         }
-        state.lastMeldUids = [...new Set([...state.lastMeldUids, ...laidOffUids])];
+        state.lastMeldUids = [
+          ...new Set([...state.lastMeldUids, ...laidOffUids]),
+        ];
       }
 
       function chooseCpuDiscard() {
@@ -1505,8 +1487,6 @@
 
       function updateUI() {
         const round = ROUNDS[state.roundIndex];
-        document.getElementById("round-title").textContent =
-          `Ronda ${round.id} de ${ROUNDS.length}: ${round.name}`;
         document.getElementById("player-score").textContent =
           `${state.playerScore} pts`;
         document.getElementById("cpu-score").textContent =
@@ -1553,7 +1533,7 @@
         cpuHandDiv.innerHTML = state.cpuHand
           .map(
             (card) => `
-                <div onanimationend="this.classList.remove('card-back-enter')" class="w-11 h-16 md:w-12 md:h-[72px] rounded-lg card-back ${card.deckId === 1 ? "card-back-blue" : ""} ${card.uid === state.lastDrawnUid ? "card-back-enter" : ""} shadow-md"></div>
+                <div onanimationend="this.classList.remove('card-back-enter')" class="w-[50px] h-[70px] md:w-[60px] md:h-[84px] rounded-lg card-back ${card.deckId === 1 ? "card-back-blue" : ""} ${card.uid === state.lastDrawnUid ? "card-back-enter" : ""} shadow-md"></div>
             `,
           )
           .join("");
